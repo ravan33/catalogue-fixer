@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue Fixer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an operations tool for a parts business - direct, evidential, numbers first.
+   IDEA: a stock-check docket: every listing inspected, every fault tagged with a coloured ticket.
+   PICTURE: the live audit board (headline finding, fault mix bars, ticketed issue table) is the first screen.
+   COLOUR and TYPE: stone ground, black ink, brick red for faults, deep teal for AI fixes; Schibsted Grotesk.
+   LAYOUT: title band with the finding, KPI row, then tabs: Audit, AI fix, Page check, Photo ID, How it works. */
+:root{color-scheme:light dark;--bg:light-dark(#e9e6e1,#151311);--panel:light-dark(#fbfaf8,#1f1c19);--ink:light-dark(#171513,#ece7e0);--mute:light-dark(#615a52,#a89f94);--line:light-dark(#d6d0c8,#36312b);--brick:light-dark(#b8311b,#ff8a70);--teal:light-dark(#0d6e6e,#5fd0c8);--amber:light-dark(#a86a00,#f2b648);--soft:light-dark(#f2efea,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+a{color:var(--teal)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--ink);color:var(--bg);padding:26px 0 0}
+.hero h1{margin:0;font-size:clamp(28px,4.2vw,48px);line-height:1.05;font-weight:800;text-wrap:balance;max-width:22ch}
+.hero p{margin:10px 0 0;max-width:72ch;opacity:.85}
+.hero .by{font-size:13px;opacity:.7;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:light-dark(#3a342e,#3a342e);margin-top:22px;border-radius:12px 12px 0 0;overflow:hidden}
+.kpi{background:var(--ink);padding:14px 16px}
+.kpi b{display:block;font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:800}
+.kpi span{font-size:13px;opacity:.75}
+.kpi.red b{color:#ff8a70}.kpi.teal b{color:#5fd0c8}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-top:14px}
+.tabs button{flex:none;border:0;border-radius:10px 10px 0 0;padding:12px 16px;min-height:44px;background:transparent;color:var(--bg);opacity:.75;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header class="hero">
+ <div class="wrap">
+  <h1 id="headline">38 faults found in 167 real product listings, in under a second</h1>
+  <p>Catalogue Fixer audits the Bathroom Spare Parts catalogue for the problems that lose sales and cause returns: £0.00 prices, duplicate pages, mistyped part codes, misspellings and missing part numbers. It then uses AI to rewrite listings into one clean format, pull out specs and compatibility, and flag anything a person should check before it goes live.</p>
+  <div class="by">Built by Sai Kiran Reddy Pullamgari for the AI Challenge · data: 167 public listings from 4 categories on bathroomspareparts.co.uk, collected 3 Dec 2026 · no internal systems used</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+ </div>
+</header>
+
+<style>
+main{padding:22px 0 56px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 16px;max-width:75ch}
+.meta{font-size:13px;color:var(--mute)}
+.btn{border:0;border-radius:10px;min-height:44px;padding:0 18px;background:var(--teal);color:light-dark(#fff,#08201f);font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tk{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.tk.High{background:light-dark(#f8d9d2,#4a1d14);color:var(--brick)}
+.tk.Medium{background:light-dark(#f6e6c4,#3d2c0a);color:var(--amber)}
+.tk.Low{background:var(--soft);color:var(--mute)}
+.warn{display:none;background:light-dark(#fff3d6,#33270c);border:1px solid light-dark(#e8cf8f,#5c4716);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+</style>
+<main class="wrap">
+ <div class="warn" id="noai">The AI features run inside Claude. Open this page in Claude to use AI fix, Page check and Photo ID. The audit works anywhere.</div>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;align-items:center;font-size:15px}
+.bar .t{height:10px;border-radius:5px;background:var(--brick);margin-top:4px}
+.bar b{text-align:right}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px}
+.filters input{flex:1}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td .fix{color:var(--mute);font-size:14px}
+code{font-size:14px;background:var(--soft);padding:1px 6px;border-radius:5px;white-space:nowrap}
+.auto{font-size:14px;color:var(--teal);margin-top:4px}
+.proj{margin-top:10px;padding:12px 14px;border-radius:10px;background:var(--soft);font-size:15px}
+.upl{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.save{margin-top:14px;padding:12px 14px;border-radius:10px;background:light-dark(#dff1ef,#0d2b2a);font-size:15px}
+</style>
+ <section id="audit" role="tabpanel">
+  <div class="grid2">
+   <div class="panel">
+    <h3>What kind of faults</h3>
+    <div class="bars" id="bars"></div>
+    <div class="save" id="saveNote"></div>
+    <div class="proj" id="proj"></div>
+    <div class="upl">
+     <h3>Run it on your full catalogue</h3>
+     <p class="meta" style="margin:0 0 8px">Choose a CSV export of your products (needs a title column; code, price, URL and category are used if present). It's checked in this browser and never uploaded anywhere.</p>
+     <label class="btn ghost" style="display:inline-flex;align-items:center">Choose CSV file<input type="file" id="up" accept=".csv,.txt,.tsv,text/csv" hidden></label>
+     <button class="btn ghost" id="reset" type="button" hidden>Back to the real sample</button>
+     <p class="meta" id="upNote" aria-live="polite"></p>
+    </div>
+   </div>
+   <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Every fault, with the fix</h3><button class="btn ghost" id="dlIssues" type="button">Download issue list (CSV)</button></div>
+    <div class="filters">
+     <input id="q" placeholder="Search by product, code or issue" aria-label="Search issues">
+     <select id="sev" aria-label="Severity"><option value="">All severities</option><option>High</option><option>Medium</option><option>Low</option></select>
+    </div>
+    <div class="scroll"><table class="stack" id="itable"><thead><tr><th>Severity</th><th>Product</th><th>Problem</th></tr></thead><tbody></tbody></table></div>
+    <p class="meta" id="icount"></p>
+   </div>
+  </div>
+ </section>
+
+<style>
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+.pick label{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:4px}
+.pick input{width:18px;height:18px;margin-top:2px;flex:none}
+.prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin:12px 0 4px}.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
+.res{display:grid;gap:14px;margin-top:16px}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+@media(max-width:760px){.ba{grid-template-columns:minmax(0,1fr)}}
+.ba>div{padding:14px}
+.ba .old{background:var(--soft)}
+.ba .lab{font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px}
+.ba .new .lab{color:var(--teal)}
+.attrs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.attrs span{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.chk{margin-top:8px;font-size:14px;color:var(--amber)}
+.appr{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 14px!important;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stats div{background:var(--soft);border-radius:10px;padding:10px 12px}.stats b{display:block;font-size:24px}
+@media(max-width:600px){.stats{grid-template-columns:minmax(0,1fr)}}
+</style>
+ <section id="fix" role="tabpanel" hidden>
+  <div class="panel">
+   <h2>AI fix: rewrite listings into one clean format</h2>
+   <p class="sub">Pick products (the faulty ones are ticked). The AI rewrites each title in one house format, writes a short description, extracts specs and compatibility as data, and lists anything it isn't sure of. It may only use facts from the listing, and nothing goes live until a person approves it.</p>
+   <div class="row"><button class="btn ghost" id="selIssues" type="button">Tick faulty products</button><button class="btn ghost" id="selNone" type="button">Clear</button><span class="meta" id="selCount"></span></div>
+   <div class="pick" id="pick"></div>
+   <div class="row"><button class="btn" id="run" type="button">Run AI fix</button><button class="btn ghost" id="stop" type="button" disabled>Stop</button><span class="meta" id="runNote"></span></div>
+   <div class="prog"><i id="bar"></i></div>
+   <div class="stats" id="stats" hidden></div>
+   <div class="res" id="res"></div>
+   <div class="row" style="margin-top:14px" id="exportRow" hidden><button class="btn" id="exp" type="button">Download approved changes (CSV for import)</button><button class="btn ghost" id="cp" type="button">Copy as CSV</button><span class="meta" id="expNote"></span></div>
+  </div>
+ </section>
+
+<style>
+.pc{display:grid;gap:14px}
+.pc .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:820px){.pc .panel{grid-template-columns:minmax(0,1fr)}}
+.src{font-size:14px;background:var(--soft);border-radius:10px;padding:12px}
+.src dt{font-weight:700;margin-top:6px}.src dd{margin:0}
+.find{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.find li{border-left:4px solid var(--brick);padding:6px 10px;background:var(--soft);border-radius:0 8px 8px 0;font-size:15px}
+.find li.ok{border-color:var(--teal)}
+</style>
+ <section id="page" role="tabpanel" hidden>
+  <h2>Page check: does the product page agree with itself?</h2>
+  <p class="sub">The audit only sees listing titles. This step reads the full product page (title, price, description and spec table) and asks the AI to find contradictions. These are three real pages from the site.</p>
+  <div class="pc" id="pc"></div>
+ </section>
+
+<style>
+.ph{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px;align-items:start}
+@media(max-width:860px){.ph{grid-template-columns:minmax(0,1fr)}}
+.drop{border:2px dashed var(--line);border-radius:14px;min-height:240px;display:grid;place-items:center;text-align:center;padding:16px;cursor:pointer;background:var(--panel)}
+.drop img{max-width:100%;max-height:260px;border-radius:10px}
+.drop.over{border-color:var(--teal)}
+.match{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.conf{font-weight:800;color:var(--teal);white-space:nowrap}
+</style>
+ <section id="photo" role="tabpanel" hidden>
+  <h2>Photo ID: "which part is this?"</h2>
+  <p class="sub">A customer photographs the broken part. The AI reads its shape, colour and any printed markings, searches the real catalogue, and returns the closest products with links. If it can't be sure, it says which detail to check. This could sit on the website or help the phone team.</p>
+  <div class="ph">
+   <div>
+    <label class="drop" id="drop" for="file"><span id="dropTxt"><b>Drop a photo here</b><br><span class="meta">or tap to choose: a cartridge, flush valve, aerator or bath waste</span></span></label>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="row" style="margin-top:10px"><textarea id="hint" rows="2" style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);font-size:16px" placeholder="Optional: what the customer says, e.g. 'from my Aqualisa shower, water goes cold'"></textarea></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="ident" type="button" disabled>Identify part</button><span class="meta" id="idNote"></span></div>
+   </div>
+   <div class="panel" id="idOut"><p class="meta" style="margin:0">Results appear here: what the AI sees, the closest real products, and questions to confirm the match.</p></div>
+  </div>
+ </section>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.flow div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative}
+.flow b{display:block;font-size:15px}.flow span{font-size:14px;color:var(--mute)}
+.flow .ai{border-color:var(--teal)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr)}}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols ul{margin:6px 0 0;padding-left:20px}
+</style>
+ <section id="how" role="tabpanel" hidden>
+  <h2>How it works, and what I'd build next</h2>
+  <div class="flow">
+   <div><b>1. Collect</b><span>Product listings from the public website (in production: a scheduled export from the shop's database or feed).</span></div>
+   <div><b>2. Audit with rules</b><span>Python checks every listing: prices, duplicates, code typos, spelling, formatting. Free, instant, repeatable.</span></div>
+   <div class="ai"><b>3. Fix with AI</b><span>An LLM rewrites titles and descriptions and extracts specs as JSON. It may only use facts it's given and must flag doubts.</span></div>
+   <div><b>4. Human approves</b><span>A person reviews before/after and ticks what to accept. Nothing publishes automatically.</span></div>
+   <div><b>5. Import</b><span>Approved rows export as CSV for bulk import, or in production go straight in through the shop platform's API.</span></div>
+  </div>
+  <div class="cols">
+   <div class="panel"><h3>Built with</h3><ul>
+    <li>Python: <code>audit.py</code> (rules engine) and <code>enrich.py</code> (batch AI enrichment with JSON validation, retries and caching)</li>
+    <li>Claude LLM: structured JSON output, tool calling for catalogue search, vision for photos</li>
+    <li>This web app: HTML/JavaScript, built with Claude as a coding assistant</li>
+    <li>Real data: 167 public listings from 4 categories</li></ul></div>
+   <div class="panel"><h3>With access to your systems, next I'd</h3><ul>
+    <li>Run the audit nightly on the full catalogue and email the team only new faults</li>
+    <li>Pull supplier price lists and flag products priced below cost or out of date</li>
+    <li>Add compatibility from manufacturer exploded diagrams, so "find by model" works for every brand</li>
+    <li>Put Photo ID on the website and in the phone team's tools, then measure fewer "which part?" emails and returns</li>
+    <li>Connect the email inbox: sort enquiries, look up the order and draft replies for approval</li></ul></div>
+  </div>
+ </section>
+</main>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+{
+const D=JSON.parse(document.getElementById("data").textContent);
+const PAGES=D.pages,LINES=15000;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const link=(p,txt)=>/^https:\/\//.test(p.url||"")?`<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(txt||p.title)}</a>`:esc(txt||p.title);
+const NAMES={duplicate_listing:"Duplicate listings",near_duplicate_code:"Part code typos / inconsistent codes",spelling:"Spelling mistakes",inconsistent_case:"Inconsistent title format",missing_part_code:"Missing part code",zero_price:"Priced at £0.00",formatting:"Spacing / punctuation",price_mismatch_same_code:"Different prices, same part"};
+
+/* ---- audit engine (same rules as audit.py, so it also runs on an uploaded export) ---- */
+const SPELL={thermostaic:"thermostatic",nickle:"nickel",honeycombe:"honeycomb",incldues:"includes",gpn:"gpm"};
+const SEV={zero_price:"High",duplicate_listing:"High",near_duplicate_code:"High",price_mismatch_same_code:"Medium",missing_part_code:"Medium",spelling:"Medium",formatting:"Low",inconsistent_case:"Low"};
+const MIN={zero_price:5,duplicate_listing:10,near_duplicate_code:10,price_mismatch_same_code:5,missing_part_code:8,spelling:2,formatting:1,inconsistent_case:1};
+const SMALL=new Set(["at","bar","for","with","and","to","of","in","the","from","or","a","an","by","on","inc","only"]);
+const fixTitle=(t,doCase)=>{let s=t.trim().replace(/\s{2,}/g," ");
+ for(const [w,r] of Object.entries(SPELL))s=s.replace(new RegExp(`\\b${w}\\b`,"gi"),m=>m[0]===m[0].toUpperCase()?r[0].toUpperCase()+r.slice(1):r);
+ return !doCase?s:s.split(" ").map((w,i)=>i>0&&/^[a-z][a-z]+$/.test(w)&&!SMALL.has(w)?w[0].toUpperCase()+w.slice(1):w).join(" ")};
+function runAudit(list){
+ const P=list.map((p,i)=>({id:p.id||"P"+String(i+1).padStart(3,"0"),category:p.category||"",title:String(p.title||""),code:String(p.code||"").trim(),price:+p.price||0,url:p.url||"",issues:[]}));
+ const add=(p,issue,detail,fix)=>p.issues.push({issue,severity:SEV[issue],detail,suggested_fix:fix});
+ const byCode=new Map(),byNorm=new Map(),norm=c=>c.toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const push=(m,k,p)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(p)};
+ for(const p of P){const t=p.title;
+  if(!(p.price>0))add(p,"zero_price",`Listed at £${p.price.toFixed(2)}.`,"Set the correct price or hide the product if it is unavailable.");
+  if(!p.code)add(p,"missing_part_code","No manufacturer part code in the title.","Add the manufacturer part number so customers and Google can match it.");
+  for(const [w,r] of Object.entries(SPELL))if(new RegExp(`\\b${w}\\b`,"i").test(t))add(p,"spelling",`'${w}' should be '${r}'.`,`Replace '${w}' with '${r}'.`);
+  if(/ {2}/.test(t)||/\s[-:]\s*[-:]/.test(t)||t!==t.trim())add(p,"formatting","Double spaces or stray punctuation in the title.","Tidy spacing and punctuation.");
+  const w=t.trim().split(/\s+/);if(w.length>1&&/^[a-z]/.test(w[1])&&!["m22","m24"].includes(w[1].toLowerCase()))add(p,"inconsistent_case","Title is not in title case like the rest of the range.","Use the standard title format.");
+  if(p.code){push(byCode,p.code,p);push(byNorm,norm(p.code),p)}}
+ for(const [code,g] of byCode){const plain=g.filter(p=>!/assembled/i.test(p.title));
+  if(plain.length>1)for(const p of plain)add(p,"duplicate_listing",`Part code ${code} is also listed as ${plain.filter(o=>o!==p).map(o=>o.id).join(", ")}.`,"If it is the same part, merge into one page that lists every compatible valve/model and redirect the other URLs (stops duplicate-content SEO penalties and split reviews).");
+  const prices=[...new Set(plain.map(o=>o.price))].sort((a,b)=>a-b);
+  if(prices.length>1)for(const p of plain)add(p,"price_mismatch_same_code",`Same part code sold at different prices: ${prices.map(x=>"£"+x.toFixed(2)).join(", ")}.`,"Pick one price for this part.")}
+ const keys=[...byNorm.keys()];
+ for(const a of keys)for(const b of keys){if(!(a<b)||a.length!==b.length||a.length<5)continue;
+  const d=[];for(let i=0;i<a.length;i++)if(a[i]!==b[i])d.push(i);
+  if(d.length===2&&d[1]===d[0]+1&&a[d[0]]===b[d[1]]&&a[d[1]]===b[d[0]])
+   for(const p of [...byNorm.get(a),...byNorm.get(b)])add(p,"near_duplicate_code",`Codes '${byNorm.get(a)[0].code}' and '${byNorm.get(b)[0].code}' differ only by two swapped letters - probably a typo.`,"Check the manufacturer code and correct the wrong one.")}
+ for(const [,g] of byNorm){const raw=[...new Set(g.map(p=>p.code))].sort();if(raw.length>1)for(const p of g)add(p,"near_duplicate_code",`The same code is written differently: ${raw.join(", ")}.`,"Use one consistent code format.")}
+ for(const p of P){const f=fixTitle(p.title,p.issues.some(i=>i.issue==="inconsistent_case"));p.fixed=f!==p.title?f:""}
+ const all=P.flatMap(p=>p.issues);const bt={};for(const i of all)bt[i.issue]=(bt[i.issue]||0)+1;
+ return {P,S:{products_checked:P.length,products_with_issues:P.filter(p=>p.issues.length).length,issues_found:all.length,
+  issues_by_type:Object.fromEntries(Object.entries(bt).sort((a,b)=>b[1]-a[1])),high_severity:all.filter(i=>i.severity==="High").length,
+  estimated_manual_fix_minutes:all.reduce((s,i)=>s+MIN[i.issue],0),auto_fixable:P.filter(p=>p.fixed).length}}}
+
+let P=[],S={},issues=[],source="real";
+const picked=new Set();
+function load(list,src){const t0=performance.now();const r=runAudit(list);P=r.P;S=r.S;source=src;S.ms=performance.now()-t0;
+ issues=P.flatMap(p=>p.issues.map(i=>({...i,p})));picked.clear();P.filter(p=>p.issues.length).forEach(p=>picked.add(p.id));
+ renderHeader();renderAudit();if(typeof renderPick==="function")renderPick()}
+
+/* header */
+const TABS=[["audit","Audit"],["fix","AI fix"],["page","Page check"],["photo","Photo ID"],["how","How it works"]];
+$("tabs").innerHTML=TABS.map(([id,t])=>`<button role="tab" id="t-${id}" aria-controls="${id}" aria-selected="false" type="button">${t}</button>`).join("");
+const show=id=>{for(const [t] of TABS){$("t-"+t).setAttribute("aria-selected",t===id);$(t).hidden=t!==id}};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const id=b.id.slice(2);show(id);try{history.replaceState(null,"","#"+id)}catch(_){} });
+show(TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):"audit");
+function renderHeader(){const hrs=(S.estimated_manual_fix_minutes/60).toFixed(1);
+ $("headline").textContent=`${S.issues_found} faults found in ${S.products_checked.toLocaleString()} ${source==="real"?"real product listings":"uploaded listings"}, in ${S.ms<1000?"under a second":(S.ms/1000).toFixed(1)+" seconds"}`;
+ $("kpis").innerHTML=[["",S.products_checked.toLocaleString(),source==="real"?"real listings checked":"uploaded listings checked"],["red",S.products_with_issues,"listings with a fault"],["red",S.high_severity,"high-severity faults"],["teal",hrs+" h","manual work to find and fix"]].map(([c,b,s])=>`<div class="kpi ${c}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("")}
+
+/* audit */
+function renderAudit(){const types=Object.entries(S.issues_by_type);const mx=Math.max(1,...types.map(t=>t[1]));const hrs=(S.estimated_manual_fix_minutes/60).toFixed(1);
+ $("bars").innerHTML=types.map(([k,v])=>`<div class="bar"><div>${esc(NAMES[k]||k)}<div class="t" style="width:${(v/mx*100).toFixed(0)}%"></div></div><b>${v}</b></div>`).join("")||'<p class="meta">No faults found.</p>';
+ const rate=S.products_checked?S.products_with_issues/S.products_checked:0;
+ $("saveNote").innerHTML=`<b>${(rate*100).toFixed(0)}% of listings</b> ${source==="real"?"in this sample":"in your file"} have at least one fault. Finding and fixing these ${S.issues_found} by hand takes about <b>${hrs} hours</b> (estimate: 1 to 10 minutes per fault depending on type). The audit took ${S.ms.toFixed(0)} ms and can run every night. <b>${S.auto_fixable}</b> titles can be corrected automatically (spelling, capitals, spacing) with no AI.`;
+ $("proj").innerHTML=source==="real"?`<b>If the full catalogue looks like this sample:</b> about <b>${Math.round(rate*LINES).toLocaleString()}</b> of the ${LINES.toLocaleString()}+ stocked lines would have a fault, roughly <b>${Math.round(S.estimated_manual_fix_minutes/S.products_checked*LINES/60).toLocaleString()} hours</b> of manual checking. This is an estimate from 167 listings in 4 categories. Upload the real export below for the true figure.`:`<b>Your file:</b> ${S.products_checked.toLocaleString()} listings audited in your browser. Nothing was uploaded anywhere.`;
+ renderIssues()}
+const renderIssues=()=>{const q=$("q").value.toLowerCase().trim(),sv=$("sev").value;
+ const order={High:0,Medium:1,Low:2};
+ const list=issues.filter(i=>(!sv||i.severity===sv)&&(!q||(i.p.title+" "+i.p.code+" "+i.detail+" "+(NAMES[i.issue]||"")).toLowerCase().includes(q))).sort((a,b)=>order[a.severity]-order[b.severity]);
+ const shown=list.slice(0,300);
+ $("itable").tBodies[0].innerHTML=shown.map(i=>`<tr><td><span class="tk ${i.severity}">${i.severity}</span></td><td>${link(i.p)}<div class="meta">${esc(i.p.category)} · £${i.p.price.toFixed(2)}</div></td><td><b>${esc(NAMES[i.issue]||i.issue)}:</b> ${esc(i.detail)}<div class="fix">Fix: ${esc(i.suggested_fix)}</div>${i.p.fixed&&["spelling","formatting","inconsistent_case"].includes(i.issue)?`<div class="auto">Auto-fix: ${esc(i.p.fixed)}</div>`:""}</td></tr>`).join("");
+ $("icount").textContent=`Showing ${shown.length} of ${list.length} matching faults (${issues.length} in total).${source==="real"?" Product names link to the live page.":""}`};
+$("q").addEventListener("input",renderIssues);$("sev").addEventListener("change",renderIssues);
+
+const toCSV=rows=>rows.map(r=>r.map(v=>{const s=String(v??"");return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(",")).join("\n");
+let downloads=null;
+const save=async(name,text,btn)=>{if(downloads){try{await downloads.save({filename:name,data:new Blob([text],{type:"text/csv"})});return}catch(e){}}
+ try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){}
+ try{await navigator.clipboard.writeText(text);btn.textContent="Also copied to clipboard"}catch(e){}};
+$("dlIssues").addEventListener("click",e=>save("audit_issues.csv",toCSV([["severity","issue","product","code","price","url","detail","suggested_fix","auto_fixed_title"],...issues.map(i=>[i.severity,NAMES[i.issue]||i.issue,i.p.title,i.p.code,i.p.price,i.p.url,i.detail,i.suggested_fix,i.p.fixed])]),e.target));
+
+/* upload your own export */
+const parseCSV=txt=>{const rows=[];let row=[],f="",q=false;for(let i=0;i<txt.length;i++){const c=txt[i];
+ if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===","||c==="\t"||c===";"&&!txt.includes(",")){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))};
+const pickCol=(h,names)=>h.findIndex(x=>names.some(n=>x.toLowerCase().replace(/[^a-z]/g,"").includes(n)));
+$("up").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const note=$("upNote");
+ try{const rows=parseCSV(await f.text());if(rows.length<2)throw new Error("The file has no product rows.");
+  const h=rows[0];const ti=pickCol(h,["title","name","product"]),ci=pickCol(h,["mpn","sku","code","partnumber","part"]),pi=pickCol(h,["price"]),ui=pickCol(h,["url","link"]),ki=pickCol(h,["category","cat"]);
+  if(ti<0)throw new Error("Couldn't find a title/name column.");
+  const list=rows.slice(1).map(r=>({title:r[ti]||"",code:ci>=0?r[ci]:"",price:pi>=0?parseFloat(String(r[pi]).replace(/[^0-9.]/g,"")):0,url:ui>=0?r[ui]:"",category:ki>=0?r[ki]:""})).filter(p=>p.title.trim());
+  load(list,"upload");note.textContent=`Audited ${list.length.toLocaleString()} rows from ${f.name}. Columns used: title="${h[ti]}"${ci>=0?`, code="${h[ci]}"`:""}${pi>=0?`, price="${h[pi]}"`:""}.`;$("reset").hidden=false}
+ catch(err){note.textContent="Couldn't read that file: "+err.message+" Use a CSV with a header row (title, code, price, url)."}});
+$("reset").addEventListener("click",()=>{load(D.products,"real");$("upNote").textContent="";$("reset").hidden=true;$("up").value=""});
+
+/* AI fix */
+let sample=null;
+function renderPick(){$("pick").innerHTML=P.map(p=>`<label><input type="checkbox" data-id="${p.id}" ${picked.has(p.id)?"checked":""}><span>${esc(p.title)}${p.issues.length?` <span class="tk High">${p.issues.length} fault${p.issues.length>1?"s":""}</span>`:""}</span></label>`).join("");$("selCount").textContent=picked.size+" selected"}
+load(D.products,"real");
+$("pick").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?picked.add(id):picked.delete(id);$("selCount").textContent=picked.size+" selected"});
+$("selIssues").addEventListener("click",()=>{picked.clear();P.filter(p=>p.issues.length).forEach(p=>picked.add(p.id));renderPick()});
+$("selNone").addEventListener("click",()=>{picked.clear();renderPick()});
+
+const FIXPROMPT=p=>`You are a product data specialist for Bathroom Spare Parts, a UK online shop for bathroom spares.
+Improve ONE product listing. Use ONLY the facts given. Never invent compatibility, sizes or specs; if something isn't stated, leave it null or empty.
+House title format: <Brand> <Range/Model if known> <Product type> <Key spec(s)> <Part code>. Fix spelling, spacing and capitalisation. Keep the manufacturer part code exactly unless the audit shows it is a typo; then keep it but flag it.
+Return JSON only:
+{"new_title":string,"description":string (2-3 short sentences, UK English: what it is, what it fits, what problem it fixes; no sales fluff),
+"attributes":{"product_type":string,"brand":string,"part_code":string,"thread_size":string|null,"flow_rate":string|null,"colour":string|null,"compatible_with":[string],"cistern_type":string|null},
+"changes":[string],"needs_human_check":[string]}
+PRODUCT
+Category: ${p.category}
+Current title: ${p.title}
+Part code: ${p.code||"unknown"}
+Price: £${p.price.toFixed(2)}
+Audit faults: ${p.issues.map(i=>i.detail).join("; ")||"none"}`;
+
+const results=new Map();let stopFlag=false;
+const card=(p,a,ms)=>{const at=a.attributes||{};const tags=[["Type",at.product_type],["Thread",at.thread_size],["Flow",at.flow_rate],["Colour",at.colour],["Cistern",at.cistern_type],["Fits",(at.compatible_with||[]).join(", ")]].filter(x=>x[1]);
+ return `<div class="ba" data-id="${p.id}"><div class="old"><div class="lab">BEFORE</div><b>${link(p)}</b><div class="meta">${esc(p.code||"no code")} · £${p.price.toFixed(2)}</div>${p.issues.map(i=>`<div style="margin-top:6px"><span class="tk ${i.severity}">${esc(NAMES[i.issue]||i.issue)}</span></div>`).join("")}</div>
+ <div class="new"><div class="lab">AFTER (AI)</div><b>${esc(a.new_title)}</b><div style="margin-top:6px;font-size:15px">${esc(a.description)}</div><div class="attrs">${tags.map(([k,v])=>`<span>${esc(k)}: ${esc(v)}</span>`).join("")}</div>
+ ${(a.changes||[]).length?`<div class="meta" style="margin-top:8px">Changed: ${esc(a.changes.join("; "))}</div>`:""}
+ ${(a.needs_human_check||[]).length?`<div class="chk">Check: ${esc(a.needs_human_check.join("; "))}</div>`:""}</div>
+ <div class="appr"><label class="row" style="gap:8px"><input type="checkbox" class="ok" data-id="${p.id}" style="width:20px;height:20px" ${(a.needs_human_check||[]).length?"":"checked"}> Approve this change</label><span class="meta">${(ms/1000).toFixed(1)}s</span></div></div>`};
+
+$("run").addEventListener("click",async()=>{
+ if(!sample){$("noai").style.display="block";return}
+ const list=P.filter(p=>picked.has(p.id)&&!results.has(p.id));if(!list.length){$("runNote").textContent="Nothing new selected.";return}
+ stopFlag=false;$("run").disabled=true;$("stop").disabled=false;$("stats").hidden=false;
+ const t0=performance.now();let done=0,fail=0;const times=[];
+ for(const p of list){if(stopFlag)break;
+  $("runNote").textContent=`Fixing ${done+1} of ${list.length}: ${p.title.slice(0,60)}…`;
+  const s=performance.now();
+  try{const a=await sample.json(FIXPROMPT(p),{modelTier:"quick"});if(!a||!a.new_title)throw new Error("bad");
+   const ms=performance.now()-s;times.push(ms);results.set(p.id,{p,a});$("res").insertAdjacentHTML("afterbegin",card(p,a,ms));done++}
+  catch(err){fail++;if(err&&err.code==="rate_limited"){$("runNote").textContent="Rate limited, pausing…";await new Promise(r=>setTimeout(r,8000))}}
+  $("bar").style.width=((done+fail)/list.length*100)+"%";
+  const avg=times.reduce((a,b)=>a+b,0)/Math.max(times.length,1)/1000;
+  $("stats").innerHTML=`<div><b>${done}</b><span class="meta">listings rewritten${fail?`, ${fail} failed`:""}</span></div><div><b>${avg.toFixed(1)}s</b><span class="meta">average AI time per listing</span></div><div><b>${(avg*1000/3600).toFixed(1)} h</b><span class="meta">for 1,000 listings, one at a time (vs about 83 h by hand at 5 min each)</span></div>`;
+ }
+ $("runNote").textContent=`Done in ${((performance.now()-t0)/1000).toFixed(0)}s.`;$("run").disabled=false;$("stop").disabled=true;$("exportRow").hidden=!results.size;
+});
+$("stop").addEventListener("click",()=>{stopFlag=true});
+const approvedCSV=()=>{const ok=[...document.querySelectorAll(".ok:checked")].map(c=>c.dataset.id);
+ return [ok.length,toCSV([["url","part_code","old_title","new_title","description","product_type","thread_size","flow_rate","colour","compatible_with","cistern_type"],...ok.map(id=>{const {p,a}=results.get(id);const at=a.attributes||{};return [p.url,at.part_code||p.code,p.title,a.new_title,a.description,at.product_type,at.thread_size,at.flow_rate,at.colour,(at.compatible_with||[]).join("; "),at.cistern_type]})])]};
+$("exp").addEventListener("click",e=>{const [n,csv]=approvedCSV();$("expNote").textContent=n+" approved rows";save("approved_listing_changes.csv",csv,e.target)});
+$("cp").addEventListener("click",async e=>{const [n,csv]=approvedCSV();try{await navigator.clipboard.writeText(csv);e.target.textContent=`Copied ${n} rows`}catch(_){e.target.textContent="Copy failed"}});
+
+/* page check */
+$("pc").innerHTML=PAGES.map((g,i)=>`<div class="panel"><div><h3>${esc(g.listing_title)}</h3><dl class="src"><dt>Category listing price</dt><dd>${esc(g.listing_price)}</dd><dt>Product page price</dt><dd>${esc(g.page_price)}</dd>${g.page_status?`<dt>Page notice</dt><dd>${esc(g.page_status)}</dd>`:""}<dt>Description</dt><dd>${esc(g.description)}</dd><dt>Spec table</dt><dd>${Object.entries(g.specs).map(([k,v])=>esc(k)+": "+esc(v)).join(" · ")}</dd></dl></div>
+ <div><button class="btn" data-pg="${i}" type="button">Check this page with AI</button><div id="pg${i}"><p class="meta">The AI compares title, prices, description and specs and lists every contradiction or gap, with how much each matters.</p></div></div></div>`).join("");
+$("pc").addEventListener("click",async e=>{const b=e.target.closest("[data-pg]");if(!b)return;if(!sample){$("noai").style.display="block";return}
+ const g=PAGES[b.dataset.pg],out=$("pg"+b.dataset.pg);b.disabled=true;out.innerHTML='<p class="meta">Reading the page…</p>';const s=performance.now();
+ try{const r=await sample.json(`You check product pages for Bathroom Spare Parts, a UK online bathroom spares shop. Compare every field of this real product page and find contradictions, errors and gaps that could confuse a customer, cause a wrong order or hurt Google ranking (e.g. part code in title differs from spec MPN, listing price differs from page price, discontinued item still listed, typos, description that doesn't describe the product). Be specific and factual; only report what the data shows.
+Return JSON only: {"findings":[{"problem":string,"why_it_matters":string,"severity":"High"|"Medium"|"Low","fix":string}],"verdict":string (one sentence)}
+PAGE DATA:
+${JSON.stringify(g)}`,{modelTier:"default"});
+  out.innerHTML=`<p style="margin:10px 0 0"><b>${esc(r.verdict||"")}</b></p><ul class="find">${(r.findings||[]).map(f=>`<li><span class="tk ${esc(f.severity)}">${esc(f.severity)}</span> <b>${esc(f.problem)}</b><div class="meta">${esc(f.why_it_matters)} Fix: ${esc(f.fix)}</div></li>`).join("")||'<li class="ok">No problems found.</li>'}</ul><p class="meta">Checked in ${((performance.now()-s)/1000).toFixed(1)}s</p>`}
+ catch(err){out.innerHTML='<p class="meta">The AI could not check this page just now. Please try again.</p>'}
+ b.disabled=false});
+
+/* photo id */
+let img=null;
+const setImg=f=>{if(!f||!f.type.startsWith("image/"))return;img=f;const u=URL.createObjectURL(f);$("drop").innerHTML=`<img src="${u}" alt="Uploaded part photo">`;$("ident").disabled=!sample};
+$("file").addEventListener("change",e=>setImg(e.target.files[0]));
+$("drop").addEventListener("dragover",e=>{e.preventDefault();$("drop").classList.add("over")});
+$("drop").addEventListener("dragleave",()=>$("drop").classList.remove("over"));
+$("drop").addEventListener("drop",e=>{e.preventDefault();$("drop").classList.remove("over");setImg(e.dataTransfer.files[0])});
+const searchCat=terms=>{const words=terms.join(" ").toLowerCase().split(/[^a-z0-9.]+/).filter(w=>w.length>1);
+ return P.map(p=>{const hay=(p.title+" "+p.code+" "+p.category).toLowerCase(),nc=p.code.replace(/[^A-Za-z0-9]/g,"").toLowerCase();
+  let s=0;for(const w of words){if(hay.includes(w))s+=w.length>3?2:1;if(nc&&w.replace(/[^a-z0-9]/g,"")===nc)s+=10}return{p,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,8).map(x=>x.p)};
+$("ident").addEventListener("click",async()=>{if(!img||!sample)return;$("ident").disabled=true;const out=$("idOut");out.innerHTML='<p class="meta">Looking at the photo…</p>';const s=performance.now();
+ try{const lim=sample.limits?await sample.limits():{images:true};if(!lim.images)throw {code:"noimg"};
+  const seen=await sample.json(`You identify bathroom spare parts from customer photos for a UK spares shop. Describe what you can actually see. Return JSON only:
+{"part_type":string,"likely_brand":string|null,"visible_markings":[string],"colour_and_material":string,"key_features":[string],"search_terms":[string] (6-10 words/codes to search a catalogue: brand, part type, codes, colours, sizes like M22/M24),"uncertainty":string}
+Customer note: ${$("hint").value||"none"}`,{images:[img],modelTier:"default"});
+  const cands=searchCat([...(seen.search_terms||[]),...(seen.visible_markings||[]),seen.part_type||"",seen.likely_brand||""]);
+  let rank={matches:[],questions:[]};
+  if(cands.length){rank=await sample.json(`A customer's photo was described as: ${JSON.stringify(seen)}
+Customer note: ${$("hint").value||"none"}
+Candidate products from the real catalogue:
+${cands.map(p=>`${p.id} | ${p.title} | ${p.code} | £${p.price.toFixed(2)}`).join("\n")}
+Pick up to 3 that best match. Be honest: a low confidence is fine. Return JSON only:
+{"matches":[{"id":string,"confidence":number 0-100,"reason":string}],"questions":[string] (1-3 things to check, e.g. count the splines, measure the diameter, read the code on the side)}`,{modelTier:"default"})}
+  const ms=((performance.now()-s)/1000).toFixed(1);
+  const m=(rank.matches||[]).map(x=>({...x,p:P.find(p=>p.id===x.id)})).filter(x=>x.p);
+  out.innerHTML=`<h3>What the AI sees</h3><p style="margin:0 0 6px">${esc(seen.part_type)}${seen.likely_brand?` · likely ${esc(seen.likely_brand)}`:""} · ${esc(seen.colour_and_material)}</p>
+  ${(seen.visible_markings||[]).length?`<p class="meta">Markings read: ${esc(seen.visible_markings.join(", "))}</p>`:""}
+  <h3 style="margin-top:14px">Closest products in the catalogue</h3>
+  <div style="display:grid;gap:8px">${m.map(x=>`<div class="match"><div>${link(x.p)}<div class="meta">${esc(x.p.code)} · £${x.p.price.toFixed(2)}</div><div style="font-size:14px;margin-top:4px">${esc(x.reason)}</div></div><div class="conf">${Math.round(x.confidence)}%</div></div>`).join("")||'<p class="meta">No good match in the 167 sampled products. In production this would search the full catalogue.</p>'}</div>
+  ${(rank.questions||[]).length?`<h3 style="margin-top:14px">To confirm, ask the customer</h3><ul>${rank.questions.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}
+  <p class="meta">${esc(seen.uncertainty||"")} · ${ms}s</p>`}
+ catch(err){out.innerHTML=`<p class="meta">${err&&err.code==="noimg"?"Image reading isn't available in this view.":"The AI couldn't read that photo just now. Please try another."}</p>`}
+ $("ident").disabled=false});
+
+/* connect capabilities */
+(async()=>{try{sample=await claude.use("sample")}catch(_){sample=null}
+ try{downloads=await claude.use("downloads")}catch(_){downloads=null}
+ if(!sample){$("noai").style.display="block";$("run").disabled=true}else if(img)$("ident").disabled=false})();
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}}</style>
+</body>
+</html>
