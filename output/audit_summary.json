@@ -1,0 +1,22 @@
+{
+  "products_checked": 167,
+  "products_with_issues": 29,
+  "issues_found": 38,
+  "issues_by_type": {
+    "duplicate_listing": 14,
+    "near_duplicate_code": 8,
+    "spelling": 6,
+    "inconsistent_case": 4,
+    "missing_part_code": 3,
+    "zero_price": 2,
+    "formatting": 1
+  },
+  "high_severity": 24,
+  "estimated_manual_fix_minutes": 271,
+  "categories": [
+    "Bath Wastes & Spares",
+    "Geberit Flush Valves",
+    "Neoperl Perlator Honeycomb Aerators",
+    "Shower Thermostatic Cartridges"
+  ]
+}
